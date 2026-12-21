@@ -1,0 +1,132 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Optional CloudFront edge in front of the ShopLite API — caches GET /products and signs origin requests with OAC.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    arch: Storefront -> CloudFront -> Lambda Web Function
+    must:
+      - Origin request policy must be AllViewerExceptHostHeader so the Web Function sees its own Host
+      - OAC signing behavior for Web Functions is always-amz-auth
+    ref:
+      - at: README.md
+        has: CloudFront enablement and IamAuth lock
+        scope: repo
+
+Parameters:
+  WebFunctionDomainName:
+    Type: String
+    Description: HomeRegion Web Function domain, without https://
+    AllowedPattern: "^[a-z0-9.-]+$"
+
+Resources:
+  ProductsCachePolicy:
+    Type: AWS::CloudFront::CachePolicy
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: One cache entry for the catalog list; TTL follows Cache-Control max-age=60
+        must:
+          - Headers, cookies, and query strings stay out of the cache key
+    Properties:
+      CachePolicyConfig:
+        Name: !Sub ${AWS::StackName}-products
+        Comment: Cache GET /products for the ShopLite API
+        DefaultTTL: 60
+        MinTTL: 0
+        MaxTTL: 300
+        ParametersInCacheKeyAndForwardedToOrigin:
+          EnableAcceptEncodingGzip: true
+          EnableAcceptEncodingBrotli: true
+          HeadersConfig:
+            HeaderBehavior: none
+          CookiesConfig:
+            CookieBehavior: none
+          QueryStringsConfig:
+            QueryStringBehavior: none
+
+  ApiOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub ${AWS::StackName}-oac
+        Description: Sign CloudFront requests to the Lambda Web Function origin
+        OriginAccessControlOriginType: lambda
+        SigningBehavior: always-amz-auth
+        SigningProtocol: sigv4
+
+  ApiDistribution:
+    Type: AWS::CloudFront::Distribution
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Edge cache for the catalog list; orders and product pages stay uncached
+        must:
+          - Viewer Host must not be forwarded to the Web Function
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub ShopLite API edge for ${AWS::StackName}
+        HttpVersion: http2
+        IPV6Enabled: true
+        Origins:
+          - Id: shoplite-api
+            DomainName: !Ref WebFunctionDomainName
+            OriginAccessControlId: !GetAtt ApiOriginAccessControl.Id
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols:
+                - TLSv1.2
+        DefaultCacheBehavior:
+          TargetOriginId: shoplite-api
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods:
+            - GET
+            - HEAD
+            - OPTIONS
+          CachedMethods:
+            - GET
+            - HEAD
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+          OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+          Compress: true
+        CacheBehaviors:
+          - PathPattern: /products
+            TargetOriginId: shoplite-api
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+            CachedMethods:
+              - GET
+              - HEAD
+            CachePolicyId: !Ref ProductsCachePolicy
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            Compress: true
+          - PathPattern: /orders*
+            TargetOriginId: shoplite-api
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+              - PUT
+              - POST
+              - PATCH
+              - DELETE
+            CachedMethods:
+              - GET
+              - HEAD
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            Compress: true
+        ViewerCertificate:
+          CloudFrontDefaultCertificate: true
+
+Outputs:
+  DistributionDomainName:
+    Value: !GetAtt ApiDistribution.DomainName
+  DistributionArn:
+    Value: !Sub arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${ApiDistribution}
+  DistributionId:
+    Value: !Ref ApiDistribution

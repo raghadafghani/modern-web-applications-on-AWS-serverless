@@ -1,0 +1,19 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowCloudFrontOACAccess",
+      "Effect": "Allow",
+      "Principal": {
+        "Service": "cloudfront.amazonaws.com"
+      },
+      "Action": "lambda:InvokeWebFunctionEndpoint",
+      "Resource": "arn:aws:lambda:REGION:ACCOUNT_ID:web-function/API_NAME/endpoint/dev",
+      "Condition": {
+        "StringEquals": {
+          "aws:SourceArn": "DISTRIBUTION_ARN"
+        }
+      }
+    }
+  ]
+}

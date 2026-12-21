@@ -1,0 +1,51 @@
+name: Deploy ShopLite
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: shoplite-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      STACK_NAME: ${{ vars.STACK_NAME || 'shoplite-app' }}
+      API_NAME: ${{ vars.API_NAME || 'shoplite-api' }}
+      APP_NAME: ${{ vars.APP_NAME || 'shoplite-web' }}
+      AMPLIFY_ENV: ${{ vars.AMPLIFY_ENV || 'preview' }}
+      ENABLE_CLOUDFRONT: ${{ vars.ENABLE_CLOUDFRONT || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install AWS CLI
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -sSfo awscliv2.zip https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+          unzip -q awscliv2.zip
+          sudo ./aws/install --update
+          aws --version
+          aws lambda-web help > /dev/null
+          aws amplifygen3 help > /dev/null
+          node --version
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Deploy infrastructure and apps
+        run: bash scripts/deploy.sh

@@ -1,0 +1,89 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: ShopLite application data plane — Aurora DSQL plus the API execution role, separate from the workshop IDE stack.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    arch: Next.js on Amplify Gen 3 -> Express on Lambda Web Functions -> Aurora DSQL
+    must:
+      - API role trusts lambda.amazonaws.com only
+      - DSQL access is IAM token auth, no password
+    ref:
+      - at: README.md
+        has: deploy and GitHub automation steps
+        scope: repo
+
+Parameters:
+  ApiFunctionName:
+    Type: String
+    Default: shoplite-api
+    AllowedPattern: "^[a-z0-9-]{1,64}$"
+    Description: Lambda Web Function name. Used to scope the log-group ARNs on the execution role.
+
+Resources:
+  DsqlCluster:
+    Type: AWS::DSQL::Cluster
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Shared catalog and orders store for the API and the Amplify order-history page
+        must:
+          - Retain on stack delete so order data is not dropped with the stack
+        mutable: change-with-constraints
+    Properties:
+      DeletionProtectionEnabled: false
+      Tags:
+        - Key: Name
+          Value: !Ref AWS::StackName
+
+  ApiExecutionRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Web Function assumes this role to open DSQL connections and write logs
+        must:
+          - Trust only lambda.amazonaws.com
+          - dsql actions scoped to this cluster ARN
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: shoplite-api
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: AuroraDsqlConnect
+                Effect: Allow
+                Action:
+                  - dsql:DbConnectAdmin
+                  - dsql:DbConnect
+                Resource: !GetAtt DsqlCluster.ResourceArn
+              - Sid: WebFunctionLogs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource:
+                  - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/web/${ApiFunctionName}:*
+                  - !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/web/${ApiFunctionName}.local:*
+
+Outputs:
+  DsqlEndpoint:
+    Description: Aurora DSQL hostname for DSQL_ENDPOINT
+    Value: !GetAtt DsqlCluster.Endpoint
+  DsqlClusterArn:
+    Description: Aurora DSQL cluster ARN for the Amplify integration
+    Value: !GetAtt DsqlCluster.ResourceArn
+  DsqlClusterIdentifier:
+    Value: !GetAtt DsqlCluster.Identifier
+  ApiExecutionRoleArn:
+    Description: Pass this to aws lambda-web deploy --execution-role-arn
+    Value: !GetAtt ApiExecutionRole.Arn
