@@ -29,16 +29,17 @@ live site after each push, with no manual steps.
 
 1. [Architecture overview](#architecture-overview)
 2. [Architecture step by step](#architecture-step-by-step)
-3. [Repository layout](#repository-layout)
-4. [Run locally](#run-locally)
-5. [Prerequisites for deploying](#prerequisites-for-deploying)
-6. [One-time setup: connect GitHub to AWS](#one-time-setup-connect-github-to-aws)
-7. [Configure GitHub variables](#configure-github-variables)
-8. [Trigger a deploy](#trigger-a-deploy)
-9. [How redeploys work](#how-redeploys-work)
-10. [Deploy from a laptop](#deploy-from-a-laptop)
-11. [Optional: CloudFront in front of the API](#optional-cloudfront-in-front-of-the-api)
-12. [Clean up](#clean-up)
+3. [Security, roles, and permissions](#security-roles-and-permissions)
+4. [Repository layout](#repository-layout)
+5. [Run locally](#run-locally)
+6. [Prerequisites for deploying](#prerequisites-for-deploying)
+7. [One-time setup: connect GitHub to AWS](#one-time-setup-connect-github-to-aws)
+8. [Configure GitHub variables](#configure-github-variables)
+9. [Trigger a deploy](#trigger-a-deploy)
+10. [How redeploys work](#how-redeploys-work)
+11. [Deploy from a laptop](#deploy-from-a-laptop)
+12. [Optional: CloudFront in front of the API](#optional-cloudfront-in-front-of-the-api)
+13. [Clean up](#clean-up)
 
 ## Architecture overview
 
@@ -131,6 +132,89 @@ the CloudFront distribution is created with origin access control, and the store
 the CloudFront URL. The API endpoint is then locked so that only that distribution can call it.
 
 ![ShopLite architecture with CloudFront highlighted](docs/images/architecture-module-06.svg)
+
+## Security, roles, and permissions
+
+ShopLite keeps deploy access and runtime access on separate IAM roles. GitHub stores only the
+deploy role ARN. Database access uses short-lived IAM tokens. There is no database password and
+no long-lived AWS access key in the repository.
+
+### Deploy path
+
+| Step | What happens |
+|---|---|
+| 1 | A developer pushes to `main`, or starts **Deploy ShopLite** from the Actions tab. |
+| 2 | GitHub Actions requests an OIDC token. The workflow permissions are only `id-token: write` and `contents: read`. |
+| 3 | AWS STS exchanges that token for the deploy role, using `AssumeRoleWithWebIdentity`. |
+| 4 | The deploy role updates CloudFormation, then deploys the Lambda Web Function and the Amplify storefront. |
+| 5 | CloudFormation creates or updates the Aurora DSQL cluster and the API execution role. |
+
+### Runtime path
+
+| From | To | How it is authorized |
+|---|---|---|
+| Shopper | Amplify Gen 3 / Next.js storefront | Public HTTPS |
+| Storefront catalog and checkout | Lambda Web Function API | HTTPS to `PRODUCTS_API_URL` |
+| API | Aurora DSQL | IAM token auth with the API execution role |
+| Storefront order history | Aurora DSQL | IAM token auth with the Amplify DSQL integration role |
+| CloudFront (optional) | Lambda Web Function API | Origin Access Control and SigV4-signed requests |
+
+### IAM roles
+
+| Role | Who can assume it | Used for | Not used for |
+|---|---|---|---|
+| GitHub deploy role | GitHub Actions in this repository, through OIDC | CloudFormation, API deploy, Amplify deploy, optional CloudFront | Serving shopper traffic |
+| API execution role | `lambda.amazonaws.com` | DSQL connections and this function's logs | Creating infrastructure or deploying code |
+| Amplify compute role | Amplify Gen 3, through the DSQL integration | Read-only order history queries | Writing orders or changing stock |
+
+### GitHub OIDC trust policy
+
+The trust policy is in `infra/github-oidc-role.yaml`. Both subject formats are accepted for this
+repository only, because GitHub may send either the name-only claim or the immutable claim.
+
+| Condition | Value | Why it is there |
+|---|---|---|
+| Federated principal | Account OIDC provider `token.actions.githubusercontent.com` | Only GitHub Actions can present a token |
+| `aud` | `sts.amazonaws.com` | The token must be issued for AWS STS |
+| `sub` | `repo:OWNER/REPO:*` | Name-only subject, limited to this repository |
+| `sub` | `repo:OWNER@OWNER-ID/REPO@REPO-ID:*` | Immutable subject, so a renamed or recreated repository cannot reuse the old name |
+
+The GitHub secret `AWS_DEPLOY_ROLE_ARN` stores the role ARN. It does not store an access key.
+
+### API execution role permissions
+
+These permissions are in `infra/app.yaml` and are scoped to this app.
+
+| Permission | Resource | Purpose |
+|---|---|---|
+| `dsql:DbConnectAdmin`, `dsql:DbConnect` | This Aurora DSQL cluster ARN | Open a database connection |
+| `logs:CreateLogGroup`, `logs:CreateLogStream`, `logs:PutLogEvents` | `/aws/lambda/web/<api-name>` and `/aws/lambda/web/<api-name>.local` | Write function logs |
+
+The deploy role is limited to the services the pipeline needs: CloudFormation, Aurora DSQL, IAM
+for the app role, Lambda Web Functions, the deploy bucket, Amplify Gen 3, optional CloudFront,
+and a few log read actions. Several of those deploy actions still use `Resource: "*"`, because
+the resource ARNs do not exist until the deploy creates them.
+
+### Aurora DSQL authorization and tokens
+
+| Item | Behavior |
+|---|---|
+| Database password | None. IAM decides who may connect. |
+| API database user | `admin`, which requires `dsql:DbConnectAdmin` on the cluster |
+| Storefront database access | Amplify injects `PGHOST` and `PGUSER` and grants the app role permission to connect |
+| Who creates the token | The Aurora DSQL connector signs a short-lived token with the current role credentials |
+| Token use | The token is the password for opening a connection |
+| Default token lifetime | 15 minutes |
+| After the token expires | An already open connection stays valid. A new connection needs a new token. |
+| Connection lifetime | Aurora DSQL closes connections after 60 minutes. The API recycles pooled connections at 55 minutes. |
+
+### Optional CloudFront lock
+
+| Control | Effect |
+|---|---|
+| Origin Access Control | CloudFront signs origin requests with SigV4 |
+| Web Function resource policy | Only this distribution can invoke the API endpoint |
+| Endpoint auth type `IamAuth` | Direct calls to the API URL are refused |
 
 ## Repository layout
 
