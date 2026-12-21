@@ -1,0 +1,181 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: GitHub Actions deploy role for ShopLite — trusts one repository through the account OIDC provider.
+
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
+  com.aws.cloudformation.Context:
+    arch: GitHub OIDC -> this role -> CloudFormation, Lambda Web Functions, Amplify Gen 3
+    must:
+      - Trust policy sub is limited to the configured repository
+      - No long-lived AWS access keys in GitHub
+
+Parameters:
+  GitHubOrg:
+    Type: String
+    Description: GitHub user or organization that owns the repository
+  GitHubRepo:
+    Type: String
+    Description: Repository name without the owner prefix
+  OidcProviderArn:
+    Type: String
+    Description: ARN of the existing token.actions.githubusercontent.com OIDC provider
+
+Resources:
+  GitHubDeployRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      com.aws.cloudformation.Context:
+        why: Short-lived credentials for the deploy workflow
+        must:
+          - AssumeRoleWithWebIdentity only from this repo
+    Properties:
+      RoleName: !Sub ${GitHubRepo}-github-deploy
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Ref OidcProviderArn
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              StringLike:
+                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubOrg}/${GitHubRepo}:*
+      Policies:
+        - PolicyName: shoplite-deploy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: CloudFormation
+                Effect: Allow
+                Action:
+                  - cloudformation:CreateStack
+                  - cloudformation:UpdateStack
+                  - cloudformation:DeleteStack
+                  - cloudformation:DescribeStacks
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:DescribeStackResources
+                  - cloudformation:GetTemplate
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:ListStacks
+                  - cloudformation:GetTemplateSummary
+                Resource: "*"
+              - Sid: Dsql
+                Effect: Allow
+                Action:
+                  - dsql:CreateCluster
+                  - dsql:DeleteCluster
+                  - dsql:GetCluster
+                  - dsql:GetClusterPolicy
+                  - dsql:UpdateCluster
+                  - dsql:ListClusters
+                  - dsql:ListTagsForResource
+                  - dsql:TagResource
+                  - dsql:UntagResource
+                  - dsql:GetVpcEndpointServiceName
+                  - dsql:DbConnect
+                  - dsql:DbConnectAdmin
+                Resource: "*"
+              - Sid: IamForAppRole
+                Effect: Allow
+                Action:
+                  - iam:CreateRole
+                  - iam:CreateServiceLinkedRole
+                  - iam:DeleteRole
+                  - iam:GetRole
+                  - iam:PassRole
+                  - iam:UpdateRole
+                  - iam:UpdateAssumeRolePolicy
+                  - iam:PutRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:GetRolePolicy
+                  - iam:ListRolePolicies
+                  - iam:AttachRolePolicy
+                  - iam:DetachRolePolicy
+                  - iam:ListAttachedRolePolicies
+                  - iam:TagRole
+                  - iam:UntagRole
+                  - iam:ListRoleTags
+                Resource: "*"
+              - Sid: LambdaWeb
+                Effect: Allow
+                Action:
+                  - lambda:CreateWebFunction
+                  - lambda:GetWebFunction
+                  - lambda:DeleteWebFunction
+                  - lambda:ListWebFunctions
+                  - lambda:CreateWebFunctionRevision
+                  - lambda:GetWebFunctionRevision
+                  - lambda:ListWebFunctionRevisions
+                  - lambda:DeleteWebFunctionRevision
+                  - lambda:CreateWebFunctionEndpoint
+                  - lambda:GetWebFunctionEndpoint
+                  - lambda:ListWebFunctionEndpoints
+                  - lambda:UpdateWebFunctionEndpoint
+                  - lambda:DeleteWebFunctionEndpoint
+                  - lambda:PutResourcePolicy
+                  - lambda:GetResourcePolicy
+                  - lambda:DeleteResourcePolicy
+                Resource: "*"
+              - Sid: DeployBucket
+                Effect: Allow
+                Action:
+                  - s3:CreateBucket
+                  - s3:ListBucket
+                  - s3:GetBucketLocation
+                  - s3:GetBucketVersioning
+                  - s3:PutBucketVersioning
+                  - s3:PutBucketPublicAccessBlock
+                  - s3:PutEncryptionConfiguration
+                  - s3:GetObject
+                  - s3:GetObjectVersion
+                  - s3:PutObject
+                Resource: "*"
+              - Sid: AmplifyGen3
+                Effect: Allow
+                Action:
+                  - amplifygen3:*
+                Resource: "*"
+              - Sid: CloudFront
+                Effect: Allow
+                Action:
+                  - cloudfront:CreateDistribution
+                  - cloudfront:CreateDistributionWithTags
+                  - cloudfront:UpdateDistribution
+                  - cloudfront:DeleteDistribution
+                  - cloudfront:GetDistribution
+                  - cloudfront:GetDistributionConfig
+                  - cloudfront:TagResource
+                  - cloudfront:UntagResource
+                  - cloudfront:ListTagsForResource
+                  - cloudfront:CreateOriginAccessControl
+                  - cloudfront:UpdateOriginAccessControl
+                  - cloudfront:DeleteOriginAccessControl
+                  - cloudfront:GetOriginAccessControl
+                  - cloudfront:CreateCachePolicy
+                  - cloudfront:DeleteCachePolicy
+                  - cloudfront:GetCachePolicy
+                  - cloudfront:UpdateCachePolicy
+                  - cloudfront:CreateInvalidation
+                Resource: "*"
+              - Sid: Logs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:DescribeLogGroups
+                  - logs:DescribeLogStreams
+                Resource: "*"
+              - Sid: Identity
+                Effect: Allow
+                Action:
+                  - sts:GetCallerIdentity
+                Resource: "*"
+
+Outputs:
+  DeployRoleArn:
+    Value: !GetAtt GitHubDeployRole.Arn
