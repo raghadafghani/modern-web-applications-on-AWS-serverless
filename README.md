@@ -23,23 +23,24 @@ live site after each push, with no manual steps.
 | `infra/` | CloudFormation templates: the database and API role, the optional CloudFront distribution, and the GitHub deploy role. |
 | `scripts/` | `deploy.sh` deploys everything. `bootstrap-github-oidc.sh` is the one-time GitHub setup. |
 | `.github/workflows/` | The GitHub Actions workflow that runs `deploy.sh`. |
-| `docs/images/` | Architecture diagrams used in this README. |
+| `docs/images/` | Architecture diagrams and live deployment screenshots used in this README. |
 
 ## Contents
 
 1. [Architecture overview](#architecture-overview)
-2. [Architecture step by step](#architecture-step-by-step)
-3. [Security, roles, and permissions](#security-roles-and-permissions)
-4. [Repository layout](#repository-layout)
-5. [Run locally](#run-locally)
-6. [Prerequisites for deploying](#prerequisites-for-deploying)
-7. [One-time setup: connect GitHub to AWS](#one-time-setup-connect-github-to-aws)
-8. [Configure GitHub variables](#configure-github-variables)
-9. [Trigger a deploy](#trigger-a-deploy)
-10. [How redeploys work](#how-redeploys-work)
-11. [Deploy from a laptop](#deploy-from-a-laptop)
-12. [Optional: CloudFront in front of the API](#optional-cloudfront-in-front-of-the-api)
-13. [Clean up](#clean-up)
+2. [Live deployment screenshots](#live-deployment-screenshots)
+3. [Architecture step by step](#architecture-step-by-step)
+4. [Security, roles, and permissions](#security-roles-and-permissions)
+5. [Repository layout](#repository-layout)
+6. [Run locally](#run-locally)
+7. [Prerequisites for deploying](#prerequisites-for-deploying)
+8. [One-time setup: connect GitHub to AWS](#one-time-setup-connect-github-to-aws)
+9. [Configure GitHub variables](#configure-github-variables)
+10. [Trigger a deploy](#trigger-a-deploy)
+11. [How redeploys work](#how-redeploys-work)
+12. [Deploy from a laptop](#deploy-from-a-laptop)
+13. [Optional: CloudFront in front of the API](#optional-cloudfront-in-front-of-the-api)
+14. [Clean up](#clean-up)
 
 ## Architecture overview
 
@@ -73,6 +74,23 @@ infrastructure, and the deploy role is not used to serve shopper traffic.
 | API execution role | Can connect only to this Aurora DSQL cluster and write only this function's logs. |
 | Amplify compute role | Can connect to Aurora DSQL for the read-only order history page. |
 | CloudFront (optional) | Can call only this API endpoint, with signed requests. |
+
+## Live deployment screenshots
+
+These screenshots show the production deploy of ShopLite in `us-east-1`. CloudFront is optional and
+is not enabled in this environment, so there is no CloudFront screenshot.
+
+| Screenshot | What it shows |
+|---|---|
+| ![CloudFormation stacks for ShopLite production](docs/images/screenshot-cloudformation-stacks.png) | CloudFormation stacks `shoplite-prod-app` (`CREATE_COMPLETE`) and `shoplite-github-oidc` (`UPDATE_COMPLETE`). The app stack holds Aurora DSQL and the API role. The OIDC stack holds the GitHub deploy role. |
+| ![Amplify Gen 3 app shoplite-prod-web](docs/images/screenshot-amplify-app.png) | Amplify Gen 3 hosts the storefront as `shoplite-prod-web`. The last deployment succeeded. |
+| ![Live ShopLite catalog on Amplify](docs/images/screenshot-storefront-catalog.jpg) | The live storefront at `https://preview-2ugd--shoplite-prod-web.amplify.app` serving the catalog from the API. |
+| ![GitHub Actions deploy succeeded](docs/images/screenshot-github-actions-deploy.png) | GitHub Actions completed **Deploy ShopLite**. The storefront was pointed at the Lambda Web Function API. |
+| ![CloudFormation resources in shoplite-prod-app](docs/images/screenshot-cloudformation-resources.png) | Stack `shoplite-prod-app` created two resources: the API execution role and the Aurora DSQL cluster. |
+| ![API execution role trust policy](docs/images/screenshot-api-role-trust.png) | The API execution role trusts only `lambda.amazonaws.com`. |
+| ![API execution role least-privilege policy](docs/images/screenshot-api-role-permissions.png) | The API role can connect only to this Aurora DSQL cluster and write logs only for `shoplite-prod-api`. |
+| ![Aurora DSQL cluster shoplite-prod-app](docs/images/screenshot-aurora-dsql-cluster.png) | Aurora DSQL cluster `shoplite-prod-app` is Active in `us-east-1`, with a single-region endpoint. |
+| ![Amplify DSQL integration shoplite-prod-db](docs/images/screenshot-amplify-dsql-integration.png) | Amplify integration `shoplite-prod-db` connects the `preview` environment to Aurora DSQL. |
 
 ## Architecture step by step
 
