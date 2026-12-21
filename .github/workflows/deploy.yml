@@ -22,6 +22,7 @@ jobs:
       API_NAME: ${{ vars.API_NAME || 'shoplite-api' }}
       APP_NAME: ${{ vars.APP_NAME || 'shoplite-web' }}
       AMPLIFY_ENV: ${{ vars.AMPLIFY_ENV || 'preview' }}
+      INTEGRATION_NAME: ${{ vars.INTEGRATION_NAME || 'shoplite_db' }}
       ENABLE_CLOUDFRONT: ${{ vars.ENABLE_CLOUDFRONT || 'false' }}
     steps:
       - uses: actions/checkout@v4
