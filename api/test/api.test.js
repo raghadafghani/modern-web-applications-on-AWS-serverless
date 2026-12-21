@@ -51,3 +51,19 @@ test("GET /health", async () => {
   assert.equal(body.ok, true);
 });
 
+test("Module 06 cache headers", async () => {
+  const list = await call("/products");
+  assert.equal(list.headers.get("cache-control"), "public, max-age=60");
+
+  const product = await call(`/products/${HEADPHONES}`);
+  assert.equal(product.headers.get("cache-control"), "no-cache");
+
+  const missingOrder = await call("/orders/00000000-0000-4000-8000-000000000000");
+  assert.equal(missingOrder.status, 404);
+  assert.equal(missingOrder.headers.get("cache-control"), "no-store");
+
+  const missingProduct = await call("/products/00000000-0000-4000-8000-000000000000");
+  assert.equal(missingProduct.status, 404);
+  assert.equal(missingProduct.headers.get("cache-control"), "no-store");
+});
+

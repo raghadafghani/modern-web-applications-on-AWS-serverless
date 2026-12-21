@@ -4,9 +4,7 @@
     {
       "Sid": "AllowCloudFrontOACAccess",
       "Effect": "Allow",
-      "Principal": {
-        "Service": "cloudfront.amazonaws.com"
-      },
+      "Principal": { "Service": "cloudfront.amazonaws.com" },
       "Action": "lambda:InvokeWebFunctionEndpoint",
       "Resource": "arn:aws:lambda:REGION:ACCOUNT_ID:web-function/API_NAME/endpoint/dev",
       "Condition": {

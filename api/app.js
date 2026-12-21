@@ -12,20 +12,6 @@ import { pool, withTransaction } from "./db/pool.js";
 const app = express();
 app.use(express.json());
 
-// Cache headers for an optional CloudFront edge in front of this API.
-// The catalog list can be cached. A single product carries live stock, and
-// order routes must never be stored.
-app.use((req, res, next) => {
-  if (req.method === "GET" && req.path === "/products") {
-    res.set("Cache-Control", "public, max-age=60");
-  } else if (req.method === "GET" && req.path.startsWith("/products/")) {
-    res.set("Cache-Control", "no-cache");
-  } else if (req.path === "/orders" || req.path.startsWith("/orders/")) {
-    res.set("Cache-Control", "no-store");
-  }
-  next();
-});
-
 // Product and order ids are uuids. Checking the format first answers a malformed id with a
 // 404 or 400 before the query reaches the database.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -44,6 +30,17 @@ const PRODUCT_COLUMNS = `id, slug, name, description, price_cents AS "priceCents
 
 app.get("/health", (_req, res) => {
   res.json({ ok: true, region: process.env.AWS_REGION ?? "local" });
+});
+
+// Let CloudFront (Module 06) cache the catalog list for 60 seconds. A single product carries
+// live stock, so caches must check with the API every time. Orders are never cached.
+app.use("/products", (req, res, next) => {
+  res.set("Cache-Control", req.path === "/" ? "public, max-age=60" : "no-cache");
+  next();
+});
+app.use("/orders", (_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
 });
 
 app.get("/products", async (_req, res) => {
@@ -162,13 +159,13 @@ app.get("/orders/:id", async (req, res) => {
 });
 
 app.use((_req, res) => {
-  res.set("Cache-Control", "no-store");
+  res.set("Cache-Control", "no-store"); // never cache an error
   res.status(404).json({ error: "not_found" });
 });
 
 // Express 5 passes errors thrown in async handlers to this middleware.
 app.use((err, _req, res, _next) => {
-  res.set("Cache-Control", "no-store");
+  res.set("Cache-Control", "no-store"); // never cache an error
   if (err instanceof HttpError) return res.status(err.status).json(err.body);
   if (err.type === "entity.parse.failed") return res.status(400).json({ error: "invalid_json" });
   // Other client errors keep their status, such as 413 for a body over the size limit and 400
