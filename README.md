@@ -1,10 +1,20 @@
 # ShopLite
 
-ShopLite is a small online store. It is the app built in the AWS workshop
-[Building modern web applications on AWS serverless](https://catalog.us-east-1.prod.workshops.aws/workshops/db5d015b-544e-4243-b398-e54e8ef6d393/en-US).
+ShopLite is a small online store: a Next.js storefront, an Express API, and an Amazon Aurora DSQL
+database, all running on serverless AWS services.
 
-This repository holds the finished app code plus the automation that deploys it to AWS. After a
-one-time setup, every push to `main` builds and deploys the whole app without manual steps.
+> **Attribution.** The architecture was learned from the AWS workshop
+> [Building modern web applications on AWS serverless](https://catalog.us-east-1.prod.workshops.aws/workshops/db5d015b-544e-4243-b398-e54e8ef6d393/en-US).
+> All of the automation in this repository, including the CI/CD pipeline, the OIDC setup, the deploy
+> scripts, and the infrastructure as code, was built by the project author, Raghad Afghani, based on
+> that learning. It was not copied from the workshop.
+
+This repository holds the app code plus the automation that deploys it to AWS. After a one-time
+setup, every push to `main` builds and deploys the whole app without manual steps.
+
+The storefront in `web/` can be customized freely: change the pages, components, and styles. Any
+push to `main` triggers an automatic deploy through GitHub Actions, so UI changes appear on the
+live site after each push, with no manual steps.
 
 | Folder | What it is |
 |---|---|
@@ -13,12 +23,12 @@ one-time setup, every push to `main` builds and deploys the whole app without ma
 | `infra/` | CloudFormation templates: the database and API role, the optional CloudFront distribution, and the GitHub deploy role. |
 | `scripts/` | `deploy.sh` deploys everything. `bootstrap-github-oidc.sh` is the one-time GitHub setup. |
 | `.github/workflows/` | The GitHub Actions workflow that runs `deploy.sh`. |
-| `docs/images/` | Architecture diagrams copied from the workshop materials. |
+| `docs/images/` | Architecture diagrams used in this README. |
 
 ## Contents
 
 1. [Architecture overview](#architecture-overview)
-2. [Architecture by module](#architecture-by-module)
+2. [Architecture step by step](#architecture-step-by-step)
 3. [Repository layout](#repository-layout)
 4. [Run locally](#run-locally)
 5. [Prerequisites for deploying](#prerequisites-for-deploying)
@@ -34,11 +44,14 @@ one-time setup, every push to `main` builds and deploys the whole app without ma
 
 ![ShopLite architecture on AWS Lambda Web Functions, Amazon Aurora DSQL, AWS Amplify Gen 3, and Amazon CloudFront in us-east-1](docs/images/architecture.svg)
 
-*Diagram from the workshop introduction.*
+**Goal.** Run a complete online store without managing any servers. Each piece of the system is a
+managed AWS service that scales on its own and is billed by use: Amplify Gen 3 delivers the
+storefront, Lambda Web Functions run the API, and Aurora DSQL stores the data. IAM controls every
+connection between them, so there are no database passwords and no long-lived AWS keys in GitHub.
 
 A shopper opens the storefront. The storefront calls the API over HTTPS. The API reads and writes
-Amazon Aurora DSQL. The order history page reads Aurora DSQL directly, view-only. In the optional
-last step, Amazon CloudFront sits in front of the API.
+Amazon Aurora DSQL. The order history page reads Aurora DSQL directly, view-only. Optionally,
+Amazon CloudFront sits in front of the API.
 
 | AWS service | Job in ShopLite |
 |---|---|
@@ -49,53 +62,81 @@ last step, Amazon CloudFront sits in front of the API.
 | AWS IAM | Lets the API connect to Aurora DSQL and write logs, and lets GitHub deploy without stored AWS keys. |
 | AWS CloudFormation | Creates the Aurora DSQL cluster, the API role, and the optional CloudFront distribution. |
 
-## Architecture by module
+## Architecture step by step
 
-The workshop builds ShopLite in six modules. Each diagram below is the workshop's own diagram for
-that module. The parts that the module adds or changes are highlighted, and the other parts are greyed out.
+ShopLite was built in stages. Each diagram below highlights the parts that stage adds or changes,
+and greys out the rest.
 
-### Module 01: Getting started
+### Part 1: Development environment and local setup
 
-You open the development environment and run the starter API locally. The workshop materials have
-no architecture diagram for this module, because nothing runs on AWS yet.
+**Goal.** Have a working development environment and a running starter app before anything is
+deployed. While learning the architecture, this was a browser-based code editor hosted on AWS, so
+no local installation was needed. The editor came with Node.js, the AWS CLI, and access to the
+Aurora DSQL cluster. In this repository the same work runs on a laptop with Node.js 24, as
+described in [Run locally](#run-locally). The starter API and storefront were started locally and
+checked before moving on. Nothing runs on AWS in this part, so there is no architecture diagram.
 
-### Module 02: Products API on a Web Function
+### Part 2: Products API on a Web Function
 
-The API connects to Aurora DSQL with IAM authentication and is deployed on AWS Lambda Web Functions.
+**Goal.** Serve the product catalog from a real database through an API that scales without
+servers. AWS Lambda Web Functions run the existing Express app as a normal HTTP server and give it
+an HTTPS endpoint. Amazon Aurora DSQL is a serverless SQL database that authenticates with
+short-lived IAM tokens instead of a password. In this part the API connects to Aurora DSQL with one
+shared connection pool, the `products` table is created and seeded with six products, and the
+`GET /products` and `GET /products/:id` routes are added. The API is then deployed with
+`aws lambda-web deploy`, and its execution role allows only database connections and log writes.
 
-![ShopLite architecture with the parts Module 02 changes highlighted](docs/images/architecture-module-02.svg)
+![ShopLite architecture with the API and database highlighted](docs/images/architecture-module-02.svg)
 
-### Module 03: Server-rendered storefront
+### Part 3: Server-rendered storefront
 
-The Next.js storefront fetches the catalog from the API and renders every page on the server.
+**Goal.** Show the catalog in the first HTML response, so shoppers and search engines see real
+content immediately. The storefront is a Next.js 16 App Router app whose Server Components fetch
+products from the API on the server. In this part the catalog page, the product detail page, and a
+shared API client in `web/lib/api.ts` are added. A slower "Recommended for you" section streams in
+after the rest of the page through a Suspense boundary. At this stage the storefront still ran in
+the development environment.
 
-![ShopLite architecture with the parts Module 03 changes highlighted](docs/images/architecture-module-03.svg)
+![ShopLite architecture with the storefront highlighted](docs/images/architecture-module-03.svg)
 
-### Module 04: Caching and the order write
+### Part 4: Caching and the order write
 
-The API gains `POST /orders`, which writes an order in one transaction. The storefront caches its
-product reads and refreshes them after each checkout.
+**Goal.** Let shoppers place orders safely, and keep catalog pages fast. Prices, stock checks, and
+the order write belong to the API, so the browser can never set its own prices. In this part the
+`orders` and `order_items` tables are added, and `POST /orders` writes the order, its line items,
+and the stock decrease in one database transaction that rolls back completely if any item is out of
+stock. The storefront caches its product reads with the tag `products`, and the checkout Server
+Action expires that tag so the updated stock appears right away.
 
-![ShopLite architecture with the parts Module 04 changes highlighted](docs/images/architecture-module-04.svg)
+![ShopLite architecture with the order write and caching highlighted](docs/images/architecture-module-04.svg)
 
-### Module 05: Full-stack on AWS Amplify Gen 3
+### Part 5: Full-stack hosting on AWS Amplify Gen 3
 
-The storefront is deployed on Amplify Gen 3 and connected to Aurora DSQL. The order history page
-reads the database directly.
+**Goal.** Host the server-rendered storefront on AWS and give it secure access to the database.
+Amplify Gen 3 builds and serves the Next.js app on a global CDN, and its DSQL integration injects
+the database connection settings and grants the app's IAM role permission to connect. In this part
+the Next.js adapter is configured, the Amplify app is created, and the app is connected to the
+Aurora DSQL cluster. A read-only order history page is added that queries the database directly
+with Drizzle, and the storefront is deployed with `PRODUCTS_API_URL` pointing at the API.
 
-![ShopLite architecture with the parts Module 05 changes highlighted](docs/images/architecture-module-05.svg)
+![ShopLite architecture with Amplify Gen 3 hosting highlighted](docs/images/architecture-module-05.svg)
 
-### Module 06 (optional): CloudFront in front of the API
+### Part 6 (optional): CloudFront in front of the API
 
-CloudFront caches `GET /products`, and the API endpoint accepts requests only from that distribution.
+**Goal.** Deliver API responses from edge locations close to shoppers, and stop direct public
+access to the API. Amazon CloudFront caches `GET /products` at the edge for 60 seconds, which takes
+repeated catalog reads off the API and the database. Single products, orders, and errors are never
+cached, because they show live stock or private data. In this part the API sends cache headers,
+the CloudFront distribution is created with origin access control, and the storefront is pointed at
+the CloudFront URL. The API endpoint is then locked so that only that distribution can call it.
 
-![ShopLite architecture with the parts Module 06 changes highlighted](docs/images/architecture-module-06.svg)
+![ShopLite architecture with CloudFront highlighted](docs/images/architecture-module-06.svg)
 
 ## Repository layout
 
 ```
 api/
-  app.js                 Express routes and the Module 06 cache headers
+  app.js                 Express routes and the CloudFront cache headers
   index.js               Starts the server (locally or on the Web Function)
   db/                    Connection pool, migrations, and seed data
   .env                   DSQL_ENDPOINT for local runs (not a secret, and not deployed)
@@ -106,7 +147,7 @@ web/
   amplify.jsonc          Amplify Gen 3 build settings
 infra/
   app.yaml               Aurora DSQL cluster and the API execution role
-  cloudfront.yaml        Optional CloudFront distribution (Module 06)
+  cloudfront.yaml        Optional CloudFront distribution
   cloudfront-resource-policy.json
   github-oidc-role.yaml  IAM role that GitHub Actions assumes to deploy
 scripts/
@@ -137,13 +178,18 @@ Tests always use `DATABASE_URL`:
 DATABASE_URL=postgres://postgres:pw@localhost:55432/postgres npm test
 ```
 
-Storefront, in a second terminal:
+Storefront, in a second terminal. Edit the files in `web/app/` to customize the UI, and the dev
+server reloads the change:
 
 ```bash
 cd web
 npm install
 PRODUCTS_API_URL=http://localhost:3001 npm run dev   # http://localhost:3000
 ```
+
+To publish a UI change, commit it and push to `main`. GitHub Actions builds and deploys the
+storefront automatically, and the change appears on the live site when the deploy finishes. The
+storefront URL is printed in the deploy log.
 
 ## Prerequisites for deploying
 
@@ -188,7 +234,7 @@ Variables**. Variables are not secret.
 | `APP_NAME` | `shoplite-web` | Amplify Gen 3 app name |
 | `INTEGRATION_NAME` | `shoplite_db` | Amplify integration that connects the app to Aurora DSQL |
 | `AMPLIFY_ENV` | `preview` | Amplify environment to deploy to |
-| `ENABLE_CLOUDFRONT` | `false` | Set to `true` to deploy Module 06 |
+| `ENABLE_CLOUDFRONT` | `false` | Set to `true` to put CloudFront in front of the API |
 
 **If this AWS account already has the workshop resources** (`shoplite-api`, `shoplite-web`, and the
 workshop Aurora DSQL cluster), set new names before the first deploy, for example:
@@ -255,7 +301,7 @@ bash scripts/deploy.sh
 
 ## Optional: CloudFront in front of the API
 
-This is Module 06. It is off by default. To turn it on, set the variable `ENABLE_CLOUDFRONT` to
+This is the optional Part 6 of the architecture. It is off by default. To turn it on, set the variable `ENABLE_CLOUDFRONT` to
 `true` (or run `ENABLE_CLOUDFRONT=true bash scripts/deploy.sh`). The deploy then:
 
 1. Creates the CloudFront distribution from `infra/cloudfront.yaml`, with origin access control.
@@ -295,7 +341,7 @@ To remove the GitHub deploy role, delete the stack `shoplite-github-oidc`.
 The workshop used CloudFormation for two different jobs:
 
 - The stack `svs402-ide` built the workshop editor (an EC2 instance, its IAM roles, and helper Lambda functions). In the workshop account it also created the first Aurora DSQL cluster. That stack belongs to the workshop environment and is not part of this automation.
-- Module 06 used a CloudFront template. This repository keeps it as the optional `infra/cloudfront.yaml`.
+- The optional CloudFront step used a separate template. This repository keeps its own version as `infra/cloudfront.yaml`.
 
 A new environment uses `infra/app.yaml` for Aurora DSQL and the API role. CloudFormation Git sync is
 not needed, because the GitHub workflow deploys the templates whenever they change.
