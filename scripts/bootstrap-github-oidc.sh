@@ -13,6 +13,16 @@ export AWS_REGION
 export AWS_DEFAULT_REGION="$AWS_REGION"
 export AWS_PAGER=""
 
+for cmd in aws curl node; do
+  command -v "$cmd" >/dev/null 2>&1 || { echo "missing required command: $cmd" >&2; exit 1; }
+done
+
+# The trust policy needs the numeric owner and repository IDs, because GitHub's immutable OIDC
+# subject claim includes them. Look them up from the public GitHub API.
+REPO_JSON="$(curl -fsSL "https://api.github.com/repos/${GITHUB_ORG}/${GITHUB_REPO}")"
+GITHUB_OWNER_ID="${GITHUB_OWNER_ID:-$(printf '%s' "$REPO_JSON" | node -pe 'JSON.parse(require("fs").readFileSync(0)).owner.id')}"
+GITHUB_REPO_ID="${GITHUB_REPO_ID:-$(printf '%s' "$REPO_JSON" | node -pe 'JSON.parse(require("fs").readFileSync(0)).id')}"
+
 ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
 PROVIDER_ARN="arn:aws:iam::${ACCOUNT_ID}:oidc-provider/token.actions.githubusercontent.com"
 
@@ -33,6 +43,8 @@ aws cloudformation deploy \
   --parameter-overrides \
     "GitHubOrg=${GITHUB_ORG}" \
     "GitHubRepo=${GITHUB_REPO}" \
+    "GitHubOwnerId=${GITHUB_OWNER_ID}" \
+    "GitHubRepoId=${GITHUB_REPO_ID}" \
     "OidcProviderArn=${PROVIDER_ARN}" \
   --no-fail-on-empty-changeset
 
