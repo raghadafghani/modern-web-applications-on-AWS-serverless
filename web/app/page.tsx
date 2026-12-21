@@ -22,8 +22,9 @@ export default async function HomePage() {
 
   return (
     <section>
+      <p className="page-kicker">Catalog</p>
       <h1>ShopLite catalog</h1>
-      <p className="lede">{products.length} products, rendered on the server.</p>
+      <p className="lede">{products.length} products for a quieter, better desk.</p>
       <ul className="product-grid">
         {products.map((product) => (
           <li key={product.id}>

@@ -16,11 +16,9 @@ export default async function CheckoutPage() {
 
   return (
     <section>
+      <p className="page-kicker">Checkout</p>
       <h1>Checkout</h1>
-      <p className="lede">
-        The Server Action calls the API&apos;s <code>POST /orders</code>, which prices the order
-        and writes it in one transaction.
-      </p>
+      <p className="lede">Choose a product and quantity. The order is priced and saved in one step.</p>
       <CheckoutForm options={options} />
     </section>
   );

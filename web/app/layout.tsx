@@ -4,7 +4,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "ShopLite",
-  description: "ShopLite, the SVS402 workshop store.",
+  description: "ShopLite storefront for deskside electronics.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -22,7 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </nav>
         </header>
         <main className="site-main">{children}</main>
-        <footer className="site-footer">ShopLite - SVS402 workshop</footer>
+        <footer className="site-footer">ShopLite · deskside electronics</footer>
       </body>
     </html>
   );

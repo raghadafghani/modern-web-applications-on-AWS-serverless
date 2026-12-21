@@ -18,6 +18,7 @@ export default async function OrdersPage() {
   if (recentOrders.length === 0) {
     return (
       <section>
+        <p className="page-kicker">Orders</p>
         <h1>Recent orders</h1>
         <p>No orders yet.</p>
       </section>
@@ -48,6 +49,7 @@ export default async function OrdersPage() {
 
   return (
     <section>
+      <p className="page-kicker">Orders</p>
       <h1>Recent orders</h1>
       <ul className="order-list">
         {recentOrders.map((order) => {
