@@ -63,6 +63,17 @@ Amazon CloudFront sits in front of the API.
 | AWS IAM | Lets the API connect to Aurora DSQL and write logs, and lets GitHub deploy without stored AWS keys. |
 | AWS CloudFormation | Creates the Aurora DSQL cluster, the API role, and the optional CloudFront distribution. |
 
+**Least privilege.** Each identity gets only the permissions it needs. The live app cannot deploy
+infrastructure, and the deploy role is not used to serve shopper traffic.
+
+| Identity | Least-privilege permissions |
+|---|---|
+| GitHub Actions | Can request an OIDC token and read the repository. It cannot use a stored AWS access key. |
+| GitHub deploy role | Can be assumed only by this repository. It can deploy this app. It is not used at runtime. |
+| API execution role | Can connect only to this Aurora DSQL cluster and write only this function's logs. |
+| Amplify compute role | Can connect to Aurora DSQL for the read-only order history page. |
+| CloudFront (optional) | Can call only this API endpoint, with signed requests. |
+
 ## Architecture step by step
 
 ShopLite was built in stages. Each diagram below highlights the parts that stage adds or changes,
@@ -138,6 +149,19 @@ the CloudFront URL. The API endpoint is then locked so that only that distributi
 ShopLite keeps deploy access and runtime access on separate IAM roles. GitHub stores only the
 deploy role ARN. Database access uses short-lived IAM tokens. There is no database password and
 no long-lived AWS access key in the repository.
+
+### Least-privilege permissions
+
+Each identity gets only the permissions it needs. The live app cannot deploy infrastructure, and
+the deploy role is not used to serve shopper traffic.
+
+| Identity | Least-privilege permissions |
+|---|---|
+| GitHub Actions | Can request an OIDC token and read the repository. It cannot use a stored AWS access key. |
+| GitHub deploy role | Can be assumed only by this repository. It can deploy this app. It is not used at runtime. |
+| API execution role | Can connect only to this Aurora DSQL cluster and write only this function's logs. |
+| Amplify compute role | Can connect to Aurora DSQL for the read-only order history page. |
+| CloudFront (optional) | Can call only this API endpoint, with signed requests. |
 
 ### Deploy path
 
