@@ -1,0 +1,30 @@
+{
+  "name": "shoplite-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ShopLite storefront: Next.js 16 App Router, server-rendered, calling the ShopLite API",
+  "engines": {
+    "node": ">=24.2"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "@aws/aurora-dsql-node-postgres-connector": "^0.1.10",
+    "drizzle-orm": "^0.45.4",
+    "next": "^16.4.6",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@aws-amplifygen3/adapter-nextjs": "^1.1.0",
+    "@types/node": "^24.19.2",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.2.3",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,5 @@
+node_modules/
+*.log
+.DS_Store
+# .env is NOT ignored on purpose: it holds only the DSQL endpoint (no secret). It does not
+# ship with the Web Function: `aws lambda-web deploy` excludes .env files from the package.

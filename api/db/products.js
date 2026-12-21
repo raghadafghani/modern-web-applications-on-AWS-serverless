@@ -1,0 +1,66 @@
+// ShopLite seed catalog. `npm run seed` upserts these rows into the products table.
+// The ids are fixed so that workshop commands and expected outputs stay the same in every
+// account. Prices are integer cents.
+
+export const products = [
+  {
+    id: "c228dba3-c3d4-494c-9afa-1722e3446816",
+    slug: "aurora-headphones",
+    name: "Aurora Wireless Headphones",
+    description: "Over-ear wireless headphones with active noise cancellation and 30h battery.",
+    priceCents: 19900,
+    currency: "USD",
+    imageUrl: "/img/aurora-headphones.jpg",
+    stock: 42,
+  },
+  {
+    id: "c2c8a6af-3429-43c7-b9f7-fbd69c337be3",
+    slug: "nimbus-keyboard",
+    name: "Nimbus Mechanical Keyboard",
+    description: "Low-profile mechanical keyboard, hot-swappable switches, wireless and USB-C.",
+    priceCents: 12900,
+    currency: "USD",
+    imageUrl: "/img/nimbus-keyboard.jpg",
+    stock: 88,
+  },
+  {
+    id: "931c5125-e16e-44c1-8b25-9e6713bd362f",
+    slug: "flux-webcam",
+    name: "Flux 4K Webcam",
+    description: "4K webcam with auto-framing and a physical privacy shutter.",
+    priceCents: 8900,
+    currency: "USD",
+    imageUrl: "/img/flux-webcam.jpg",
+    stock: 15,
+  },
+  {
+    id: "902cf3d8-d0e6-4540-83a0-ff7e8bc6f2c3",
+    slug: "vertex-mouse",
+    name: "Vertex Ergonomic Mouse",
+    description: "Vertical ergonomic mouse, 8 programmable buttons, 240h battery.",
+    priceCents: 6900,
+    currency: "USD",
+    imageUrl: "/img/vertex-mouse.jpg",
+    stock: 120,
+  },
+  {
+    id: "fbdc1674-d8b5-4b70-9609-7da03ec70832",
+    slug: "halo-monitor-light",
+    name: "Halo Monitor Light Bar",
+    description: "Asymmetric monitor light bar, glare-free, wireless dimmer control.",
+    priceCents: 5900,
+    currency: "USD",
+    imageUrl: "/img/halo-monitor-light.jpg",
+    stock: 64,
+  },
+  {
+    id: "5da14e85-25f4-4084-8f94-fb4229c1a50e",
+    slug: "cirrus-usb-hub",
+    name: "Cirrus 7-in-1 USB-C Hub",
+    description: "7-in-1 USB-C hub: HDMI 4K60, 100W passthrough, SD, 3x USB-A.",
+    priceCents: 4900,
+    currency: "USD",
+    imageUrl: "/img/cirrus-usb-hub.jpg",
+    stock: 200,
+  },
+];
