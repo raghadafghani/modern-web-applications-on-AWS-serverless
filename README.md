@@ -91,6 +91,7 @@ is not enabled in this environment, so there is no CloudFront screenshot.
 | ![API execution role least-privilege policy](docs/images/screenshot-api-role-permissions.png) | The API role can connect only to this Aurora DSQL cluster and write logs only for `shoplite-prod-api`. |
 | ![Aurora DSQL cluster shoplite-prod-app](docs/images/screenshot-aurora-dsql-cluster.png) | Aurora DSQL cluster `shoplite-prod-app` is Active in `us-east-1`, with a single-region endpoint. |
 | ![Amplify DSQL integration shoplite-prod-db](docs/images/screenshot-amplify-dsql-integration.png) | Amplify integration `shoplite-prod-db` connects the `preview` environment to Aurora DSQL. |
+| ![Lambda Web Function shoplite-prod-api](docs/images/screenshot-lambda-web-function.png) | Lambda Web Function `shoplite-prod-api` is Active and serves the ShopLite API. |
 
 ## Architecture step by step
 
