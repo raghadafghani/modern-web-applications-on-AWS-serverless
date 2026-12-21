@@ -17,6 +17,14 @@ Parameters:
   GitHubRepo:
     Type: String
     Description: Repository name without the owner prefix
+  GitHubOwnerId:
+    Type: String
+    AllowedPattern: "^[0-9]+$"
+    Description: Numeric ID of the GitHub user or organization. Part of the immutable OIDC subject claim.
+  GitHubRepoId:
+    Type: String
+    AllowedPattern: "^[0-9]+$"
+    Description: Numeric ID of the GitHub repository. Part of the immutable OIDC subject claim.
   OidcProviderArn:
     Type: String
     Description: ARN of the existing token.actions.githubusercontent.com OIDC provider
@@ -42,7 +50,12 @@ Resources:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
               StringLike:
-                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubOrg}/${GitHubRepo}:*
+                # Repositories created before July 15, 2026 send the name-only subject unless they
+                # opt in to immutable subjects. Newer repositories, and repositories that opted in,
+                # add the owner and repository IDs. Accept both, for this repository only.
+                token.actions.githubusercontent.com:sub:
+                  - !Sub repo:${GitHubOrg}/${GitHubRepo}:*
+                  - !Sub repo:${GitHubOrg}@${GitHubOwnerId}/${GitHubRepo}@${GitHubRepoId}:*
       Policies:
         - PolicyName: shoplite-deploy
           PolicyDocument:
