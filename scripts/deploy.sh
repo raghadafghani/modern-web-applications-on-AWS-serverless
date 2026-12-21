@@ -156,17 +156,21 @@ if ! aws amplifygen3 app get --app "$APP_NAME" >/dev/null 2>&1; then
   aws amplifygen3 create --name "$APP_NAME"
 fi
 
-if aws amplifygen3 integration get --name "$INTEGRATION_NAME" >/dev/null 2>&1; then
-  aws amplifygen3 integration connect \
-    --name "$INTEGRATION_NAME" \
-    --app "$APP_NAME" \
-    --env "$AMPLIFY_ENV"
-else
-  aws amplifygen3 integration connect dsql \
-    --name "$INTEGRATION_NAME" \
-    --arn "$DSQL_CLUSTER_ARN" \
-    --app "$APP_NAME" \
-    --env "$AMPLIFY_ENV"
+# With --arn, an existing integration is reused only if it points at this same cluster.
+# If it points at another cluster, the command fails instead of leaving the storefront
+# reading a different database than the API writes to.
+if ! aws amplifygen3 integration connect dsql \
+  --name "$INTEGRATION_NAME" \
+  --arn "$DSQL_CLUSTER_ARN" \
+  --app "$APP_NAME" \
+  --env "$AMPLIFY_ENV"; then
+  cat >&2 <<EOF
+Amplify integration '${INTEGRATION_NAME}' could not be connected to ${DSQL_CLUSTER_ARN}.
+If it already points at another DSQL cluster (for example from an earlier deploy or the
+workshop), either deploy with a new APP_NAME and INTEGRATION_NAME, or repoint it with
+'aws amplifygen3 integration edit --name ${INTEGRATION_NAME}'.
+EOF
+  exit 1
 fi
 
 aws amplifygen3 var set PRODUCTS_API_URL "$PRODUCTS_API_URL" --app "$APP_NAME" --env "$AMPLIFY_ENV"

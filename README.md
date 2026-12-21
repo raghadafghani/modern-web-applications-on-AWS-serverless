@@ -64,7 +64,7 @@ The workshop used CloudFormation for two different jobs:
 
 A new environment uses `infra/app.yaml` for Aurora DSQL and the API execution role. CloudFormation Git sync is unnecessary: the GitHub workflow deploys the templates when they change.
 
-This AWS account already has the workshop DSQL cluster, `shoplite-api`, and `shoplite-web`. Running `scripts/deploy.sh` with the default names creates a second DSQL cluster in `shoplite-app` and points the existing API and Amplify app at it. Use different `STACK_NAME`, `API_NAME`, and `APP_NAME` values for a parallel environment.
+This AWS account already has the workshop DSQL cluster, `shoplite-api`, and `shoplite-web`. Running `scripts/deploy.sh` with the default names creates a second DSQL cluster in `shoplite-app` and points the existing API at it. The Amplify step then stops with an error, because the workshop's `shoplite_db` integration still points at the old cluster. Use different `STACK_NAME`, `API_NAME`, `APP_NAME`, and `INTEGRATION_NAME` values for a parallel environment.
 
 ## One-time GitHub automation setup
 
