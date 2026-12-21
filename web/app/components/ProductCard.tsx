@@ -10,7 +10,11 @@ export function ProductCard({
 }) {
   return (
     <div className="product-card">
-      <div className="product-card__img" aria-hidden />
+      <div className="product-card__img">
+        {product.imageUrl ? (
+          <img src={product.imageUrl} alt={product.name} />
+        ) : null}
+      </div>
       <div className="product-card__body">
         <h2 className="product-card__name">{product.name}</h2>
         <p className="product-card__price">{priceLabel}</p>

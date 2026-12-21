@@ -17,8 +17,13 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
 
   return (
     <article className="product-detail">
-      <div className="product-detail__img" aria-hidden />
+      <div className="product-detail__img">
+        {product.imageUrl ? (
+          <img src={product.imageUrl} alt={product.name} />
+        ) : null}
+      </div>
       <div>
+        <p className="page-kicker">Product</p>
         <h1>{product.name}</h1>
         <p className="price">{formatPrice(product.priceCents, product.currency)}</p>
         <p className="description">{product.description}</p>
